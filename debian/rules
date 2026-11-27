@@ -16,7 +16,7 @@ override_dh_auto_configure:
 	cmake -S Vulkan-Headers -B build-headers -G Ninja -DCMAKE_INSTALL_PREFIX=$(HEADERS)
 	cmake --build build-headers --target install
 	cmake -S Vulkan-Loader -B build-loader -G Ninja -DCMAKE_BUILD_TYPE=Release \
-	    -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=$(LIBDIR) \
+	    -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH) \
 	    -DVULKAN_HEADERS_INSTALL_DIR=$(HEADERS) -DBUILD_TESTS=OFF \
 	    -DBUILD_WSI_XCB_SUPPORT=ON -DBUILD_WSI_XLIB_SUPPORT=ON -DBUILD_WSI_WAYLAND_SUPPORT=ON
 	rm -rf build-mesa mesa-ported
