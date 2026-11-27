@@ -1,0 +1,8 @@
+t70pro-vulkan (1.4.341.0+wrapper0.0.2+t70pro1) unstable; urgency=medium
+
+  * Khronos Vulkan loader 1.4.341.0 in place of libvulkan1-hybris's, and the
+    Termux Vulkan wrapper (Pipetto-crypto/mesa v0.0.2) ported to glibc and
+    libhybris as an ICD for the stock Mali driver, for X11 programs as well
+    as Wayland ones on the Teclast T70 Pro.
+
+ -- t70 port <limlexia@gmail.com>  Fri, 27 Nov 2026 11:30:00 +0900

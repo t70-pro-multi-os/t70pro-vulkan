@@ -1,0 +1,15 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: t70pro-vulkan
+Source: https://git.hanast.dev/lexia/t70pro-vulkan
+
+Files: *
+Copyright: 2026 t70 port
+License: GPL-3.0-or-later
+
+Files: mesa/*
+Copyright: The Mesa authors; Termux wrapper by Pipetto-crypto and contributors
+License: MIT
+
+Files: Vulkan-Loader/* Vulkan-Headers/*
+Copyright: The Khronos Group Inc., LunarG, Inc., Valve Corporation
+License: Apache-2.0

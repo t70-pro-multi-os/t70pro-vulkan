@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = abort-install ] || [ "$1" = disappear ]; then
+    dpkg-divert --package t70pro-vulkan --remove --rename \
+        --divert /usr/lib/aarch64-linux-gnu/libvulkan.so.1.hybris \
+        /usr/lib/aarch64-linux-gnu/libvulkan.so.1
+fi
+#DEBHELPER#

@@ -1,0 +1,53 @@
+Source: t70pro-vulkan
+Section: libs
+Priority: optional
+Maintainer: t70 port <limlexia@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               ninja-build,
+               meson,
+               python3,
+               python3-mako,
+               python3-packaging,
+               python3-yaml,
+               pkgconf,
+               bison,
+               flex,
+               glslang-tools,
+               libdrm-dev,
+               libudev-dev,
+               libexpat1-dev,
+               zlib1g-dev,
+               libx11-dev,
+               libx11-xcb-dev,
+               libxcb1-dev,
+               libxcb-dri3-dev,
+               libxcb-present-dev,
+               libxcb-shm0-dev,
+               libxcb-sync-dev,
+               libxcb-xfixes0-dev,
+               libxcb-randr0-dev,
+               libxshmfence-dev,
+               libxrandr-dev,
+               libxext-dev,
+               libwayland-dev,
+               wayland-protocols,
+               libwayland-egl-backend-dev,
+               libhybris-dev,
+               libhybris-common-dev,
+               android-headers-30
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: t70pro-vulkan
+Architecture: arm64
+Depends: libvulkan1-hybris, ${shlibs:Depends}, ${misc:Depends}
+Description: Vulkan for X11 and Wayland programs on the Teclast T70 Pro
+ libvulkan1-hybris is a Vulkan loader of its own (1.2.183) that drives
+ Android's libvulkan.so for Wayland windows only and loads no ICDs, so
+ Xwayland programs (Steam, Zink's GLX, Wine/DXVK) have no Vulkan.
+ .
+ This package diverts its libvulkan.so.1 to the Khronos loader 1.4.341.0 and
+ adds an ICD for the stock Mali driver: the Termux Vulkan wrapper (Mesa's
+ "wrapper" driver, Pipetto-crypto/mesa v0.0.2) loading Android's
+ libvulkan.so through libhybris, with Mesa's X11 and Wayland WSI.

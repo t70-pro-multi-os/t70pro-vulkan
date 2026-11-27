@@ -1,0 +1,56 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/architecture.mk
+
+PKG := $(CURDIR)/debian/t70pro-vulkan
+LIBDIR := usr/lib/$(DEB_HOST_MULTIARCH)
+HEADERS := $(CURDIR)/build-headers/install
+# The Android headers of android-headers-30 (AHardwareBuffer,
+# native_handle) as the wrapper's Termux build had them.
+HYBRIS_FLAGS := -idirafter /usr/include/android-30 -D__ANDROID_API__=30 -D__INTRODUCED_IN(x)=
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cmake -S Vulkan-Headers -B build-headers -G Ninja -DCMAKE_INSTALL_PREFIX=$(HEADERS)
+	cmake --build build-headers --target install
+	cmake -S Vulkan-Loader -B build-loader -G Ninja -DCMAKE_BUILD_TYPE=Release \
+	    -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=$(LIBDIR) \
+	    -DVULKAN_HEADERS_INSTALL_DIR=$(HEADERS) -DBUILD_TESTS=OFF \
+	    -DBUILD_WSI_XCB_SUPPORT=ON -DBUILD_WSI_XLIB_SUPPORT=ON -DBUILD_WSI_WAYLAND_SUPPORT=ON
+	rm -rf build-mesa mesa-ported
+	cp -a mesa mesa-ported
+	# libadrenotools is for Adreno drivers loaded by bionic; not used here.
+	rm -rf mesa-ported/subprojects/adrenotools*
+	cp hybris/wrapper_hybris.c hybris/wrapper_hybris.h mesa-ported/src/vulkan/wrapper/
+	python3 hybris/port-wrapper.py mesa-ported
+	meson setup build-mesa mesa-ported --wrap-mode=nodownload \
+	    -Dprefix=/usr -Dbuildtype=release -Db_ndebug=true -Dcpp_rtti=false \
+	    -Dplatforms=x11,wayland -Dvulkan-drivers=wrapper -Dgallium-drivers= \
+	    -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Degl=disabled -Dglx=disabled \
+	    -Dgbm=disabled -Dllvm=disabled -Dxmlconfig=disabled -Dzstd=disabled -Dvideo-codecs= \
+	    '-Dc_args=$(HYBRIS_FLAGS)' '-Dcpp_args=$(HYBRIS_FLAGS)'
+
+override_dh_auto_build:
+	cmake --build build-loader
+	ninja -C build-mesa
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	DESTDIR=$(PKG) cmake --install build-loader
+	rm -rf $(PKG)/usr/include $(PKG)/$(LIBDIR)/pkgconfig $(PKG)/$(LIBDIR)/cmake $(PKG)/$(LIBDIR)/libvulkan.so
+	install -D -m 0644 build-mesa/src/vulkan/wrapper/libvulkan_wrapper.so $(PKG)/$(LIBDIR)/libvulkan_wrapper.so
+	python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["ICD"]["library_path"]; sys.exit(p != sys.argv[2])' \
+	    build-mesa/src/vulkan/wrapper/wrapper_icd.aarch64.json /$(LIBDIR)/libvulkan_wrapper.so
+	install -D -m 0644 build-mesa/src/vulkan/wrapper/wrapper_icd.aarch64.json \
+	    $(PKG)/usr/share/vulkan/icd.d/t70_mali_wrapper.aarch64.json
+
+override_dh_clean:
+	dh_clean
+	rm -rf build-headers build-loader build-mesa mesa-ported
+
+# The loader stands in for libvulkan1-hybris's under its file name; no shlibs
+# of its own, so nothing comes to depend on this package for libvulkan.so.1.
+override_dh_makeshlibs:

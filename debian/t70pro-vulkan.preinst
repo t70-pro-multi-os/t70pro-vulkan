@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# libvulkan1-hybris's libvulkan.so.1 (a link to its 1.2.183 loader) gives
+# way to the Khronos loader's.
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    dpkg-divert --package t70pro-vulkan --add --rename \
+        --divert /usr/lib/aarch64-linux-gnu/libvulkan.so.1.hybris \
+        /usr/lib/aarch64-linux-gnu/libvulkan.so.1
+fi
+#DEBHELPER#
