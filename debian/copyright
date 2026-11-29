@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: t70pro-vulkan
-Source: https://git.hanast.dev/lexia/t70pro-vulkan
+Source: https://github.com/t70-pro-multi-os/t70pro-vulkan
 
 Files: *
 Copyright: 2026 t70 port
