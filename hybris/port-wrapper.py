@@ -43,6 +43,52 @@ sub(m, "  gnu_symbol_visibility: 'hidden',\n  install: true,\n)",
 
 sub(w + "wrapper_private.h", '#include "adrenotools/driver.h"\n', '#include "wrapper_hybris.h"\n')
 
+# Mesa's common WSI code chains Mesa-private structures into the
+# VkImageCreateInfo, VkMemoryAllocateInfo and VkSubmitInfo it hands to the
+# driver (sTypes 1000001002-1000001006: in VK_KHR_swapchain's range, unused by
+# Khronos). Mesa drivers read them; the Android driver behind this wrapper is
+# not a Mesa driver, and a pNext chain with structures it does not know is
+# invalid usage. Only this ICD's own WSI code creates them, so the chains are
+# ours to unlink from.
+sub(w + "wrapper_private.h", '#include "wrapper_hybris.h"\n', '''#include "wrapper_hybris.h"
+
+static inline void
+wrapper_strip_mesa_wsi_structs(void *head)
+{
+   VkBaseOutStructure *prev = head;
+
+   while (prev->pNext) {
+      switch ((int)prev->pNext->sType) {
+      case VK_STRUCTURE_TYPE_WSI_IMAGE_CREATE_INFO_MESA:
+      case VK_STRUCTURE_TYPE_WSI_MEMORY_ALLOCATE_INFO_MESA:
+      case VK_STRUCTURE_TYPE_WSI_SURFACE_SUPPORTED_COUNTERS_MESA:
+      case VK_STRUCTURE_TYPE_WSI_MEMORY_SIGNAL_SUBMIT_INFO_MESA:
+         prev->pNext = prev->pNext->pNext;
+         break;
+      default:
+         prev = prev->pNext;
+      }
+   }
+}
+''')
+d = w + "wrapper_device.c"
+sub(d, "   VkImageCreateInfo create_info = *pCreateInfo;\n",
+    "   VkImageCreateInfo create_info = *pCreateInfo;\n\n"
+    "   wrapper_strip_mesa_wsi_structs(&create_info);\n")
+p = root / d
+s = p.read_text()
+old = "      wrapper_submits[i] = pSubmits[i];\n"
+if s.count(old) != 2:
+    sys.exit(f"{d}: expected two submit copies")
+p.write_text(s.replace(old, old + "      wrapper_strip_mesa_wsi_structs(&wrapper_submits[i]);\n"))
+sub(w + "wrapper_device_memory.c",
+    "   struct wrapper_device_memory *mem;\n   VkResult result;\n\n   VkMemoryPropertyFlags property_flags =",
+    "   struct wrapper_device_memory *mem;\n   VkResult result;\n"
+    "   VkMemoryAllocateInfo allocate_info_native = *pAllocateInfo;\n\n"
+    "   wrapper_strip_mesa_wsi_structs(&allocate_info_native);\n"
+    "   pAllocateInfo = &allocate_info_native;\n\n"
+    "   VkMemoryPropertyFlags property_flags =")
+
 # Load the Android Vulkan loader through libhybris.
 i = w + "wrapper_instance.c"
 sub(i, '#include "graphicsenv_hook.hpp"\n', "#include <hybris/common/dlfcn.h>\n")

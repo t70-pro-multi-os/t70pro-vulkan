@@ -1,3 +1,11 @@
+t70pro-vulkan (1.4.341.0+wrapper0.0.2+t70pro2) unstable; urgency=medium
+
+  * Do not pass Mesa's private WSI structures (VkImageCreateInfo,
+    VkMemoryAllocateInfo and VkSubmitInfo extensions in the VK_KHR_swapchain
+    range that only Mesa drivers know) on to the Android driver.
+
+ -- lexia lim <limlexia@gmail.com>  Sun, 29 Nov 2026 19:30:00 +0900
+
 t70pro-vulkan (1.4.341.0+wrapper0.0.2+t70pro1) unstable; urgency=medium
 
   * Khronos Vulkan loader 1.4.341.0 in place of libvulkan1-hybris's, and the

@@ -17,3 +17,8 @@ Touch port, as a Debian package (`debian/`), built by the port's
   since Lomiri's Xwayland has no DRI3.
 
 The ICD is `/usr/share/vulkan/icd.d/t70_mali_wrapper.aarch64.json`.
+
+`tests/lavapipe-harness.sh` tests the built ICD offline, in an Ubuntu 26.04
+arm64 chroot, with Mesa's lavapipe standing in for the Android driver: Mesa's
+GLX inferring Zink on it with no DRI3, its Wayland and X11 swapchains, and
+that none of Mesa's private WSI structures reach the driver.
