@@ -12,7 +12,12 @@
 # tests/gpu-probe. Checks: the device the ICD reports; Mesa's GLX on an X
 # server without DRI3 (like Lomiri's Xwayland -shm) inferring Zink on it with
 # LIBGL_KOPPER_DRI2=1, and presenting; the probe's Wayland and X11
-# swapchains; and that no Mesa-private WSI structure reaches the driver.
+# swapchains, also with a driver that refuses host-memory imports
+# (FAKE_ANDROID_REFUSE_HOST_IMPORT: the Wayland swapchain must then copy into
+# wl_shm instead of failing); and that no Mesa-private WSI structure reaches
+# the driver. HARNESS_COMPOSITOR=mir runs the Wayland side on a headless Mir
+# (miral-shell, virtual output; the chroot needs Mir's packages) instead of
+# weston. Headless Mir paces no frames, so its FIFO presents would wait.
 # lavapipe renders on the CPU, so frame rates here say nothing about the GPU.
 set -euo pipefail
 [ $# -ge 1 ] || { sed -n '2,16p' "$0"; exit 1; }
@@ -40,7 +45,13 @@ export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 export VK_DRIVER_FILES=$t/icd.json LD_LIBRARY_PATH=$t/hybris WRAPPER_VULKAN_PATH=$t/libvulkan.so \
     FAKE_ANDROID_ICD=/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so FAKE_ANDROID_REPORT=1
 Xvfb :57 -screen 0 1280x800x24 -nolisten tcp > "$t/xvfb.log" 2>&1 & pids+=($!)
-weston --backend=headless --socket=wl-harness --idle-time=0 > "$t/weston.log" 2>&1 & pids+=($!)
+if [ "${HARNESS_COMPOSITOR:-weston}" = mir ]; then
+    env -u VK_DRIVER_FILES -u LD_LIBRARY_PATH LIBGL_ALWAYS_SOFTWARE=1 WAYLAND_DISPLAY=wl-harness \
+        miral-shell --platform-display-libs=mir:virtual --virtual-output=1280x800 \
+        --platform-rendering-libs=mir:egl-generic > "$t/mir.log" 2>&1 & pids+=($!)
+else
+    weston --backend=headless --socket=wl-harness --idle-time=0 > "$t/weston.log" 2>&1 & pids+=($!)
+fi
 sleep 3
 export DISPLAY=:57 WAYLAND_DISPLAY=wl-harness
 fail=0
@@ -64,6 +75,10 @@ if [ -n "$probe" ]; then
     echo "$out" | grep -E "^  (OK|FAIL|SKIP)|RESULT|Mesa-private"
     echo "$out" | grep -q "RESULT: ok" || fail=1
     echo "$out" | grep -q "Mesa-private structures received: 0" || { echo "FAIL: Mesa-private structures reach the driver"; fail=1; }
+    echo "== Wayland swapchain, driver refusing host-memory imports"
+    out=$(FAKE_ANDROID_REFUSE_HOST_IMPORT=1 WRAPPER_LOG_LEVEL=error timeout 60 "$probe" 2>&1 || true)
+    echo "$out" | grep -E "^  (OK|FAIL) Wayland|copying frames|imports refused"
+    echo "$out" | grep -q "^  OK Wayland" || { echo "FAIL: no copy fallback"; fail=1; }
 fi
 echo "== $([ $fail = 0 ] && echo PASS || echo FAIL)"
 exit $fail

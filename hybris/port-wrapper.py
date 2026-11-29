@@ -158,4 +158,141 @@ sub(w + "spirv_patcher.cpp", "#include <unordered_set>\n", "#include <unordered_
 sub("src/vulkan/wsi/wsi_common_x11.c",
     "   if (wsi_conn->has_dri3 && wsi_conn->has_present && wants_shm) {\n",
     "   if (wsi_conn->has_present && wants_shm) {\n")
+# Wayland, CPU path (wsi->sw: Lomiri's Mir offers these buffers no
+# linux-dmabuf). With VK_EXT_external_memory_host the common WSI imports each
+# wl_shm buffer's pages into the driver (GPU_SHM) and fails the whole
+# swapchain when the driver refuses that import; then present by copying the
+# frame into the wl_shm buffer instead (SHM_MEMCPY), which needs nothing
+# beyond core Vulkan. WRAPPER_WL_SHM_COPY=1 skips the import attempt. The
+# fallback is logged (WRAPPER_LOG_LEVEL=error).
+wl = "src/vulkan/wsi/wsi_common_wayland.c"
+sub(wl, '#include <loader/loader_wayland_helper.h>\n',
+    '#include <loader/loader_wayland_helper.h>\n#include "util/u_debug.h"\n'
+    '#include "../wrapper/wrapper_log.h"\n')
+sub(wl, """static VkResult
+wsi_wl_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+                                VkDevice device,
+                                struct wsi_device *wsi_device,
+                                const VkSwapchainCreateInfoKHR* pCreateInfo,
+                                const VkAllocationCallbacks* pAllocator,
+                                struct wsi_swapchain **swapchain_out)
+{
+""", """static VkResult
+wsi_wl_surface_create_swapchain_mode(VkIcdSurfaceBase *icd_surface,
+                                     VkDevice device,
+                                     struct wsi_device *wsi_device,
+                                     const VkSwapchainCreateInfoKHR* pCreateInfo,
+                                     const VkAllocationCallbacks* pAllocator,
+                                     struct wsi_swapchain **swapchain_out,
+                                     bool shm_copy)
+{
+""")
+sub(wl, """      if (wsi_device->has_import_memory_host &&
+          !(WSI_DEBUG & WSI_DEBUG_NOSHM)) {""",
+    """      if (wsi_device->has_import_memory_host && !shm_copy &&
+          !(WSI_DEBUG & WSI_DEBUG_NOSHM)) {""")
+sub(wl, """VkResult
+wsi_wl_init_wsi(struct wsi_device *wsi_device,""", """static VkResult
+wsi_wl_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+                                VkDevice device,
+                                struct wsi_device *wsi_device,
+                                const VkSwapchainCreateInfoKHR* pCreateInfo,
+                                const VkAllocationCallbacks* pAllocator,
+                                struct wsi_swapchain **swapchain_out)
+{
+   /* Once the driver has refused, later swapchains (every resize makes one)
+    * go straight to copying. */
+   static bool import_refused;
+   bool import = wsi_device->sw && wsi_device->has_import_memory_host &&
+                 !import_refused && !(WSI_DEBUG & WSI_DEBUG_NOSHM) &&
+                 !debug_get_bool_option("WRAPPER_WL_SHM_COPY", false);
+   VkResult result =
+      wsi_wl_surface_create_swapchain_mode(icd_surface, device, wsi_device,
+                                           pCreateInfo, pAllocator,
+                                           swapchain_out, !import);
+   if (result == VK_SUCCESS || !import)
+      return result;
+
+   WRAPPER_LOG(error, "Wayland swapchain with imported wl_shm pages failed "
+               "(res %d); copying frames into wl_shm instead", result);
+   result = wsi_wl_surface_create_swapchain_mode(icd_surface, device, wsi_device,
+                                                 pCreateInfo, pAllocator,
+                                                 swapchain_out, true);
+   if (result == VK_SUCCESS)
+      import_refused = true;
+   return result;
+}
+
+VkResult
+wsi_wl_init_wsi(struct wsi_device *wsi_device,""")
+# X11, CPU path: MIT-SHM pixmaps need each SysV shm segment imported into the
+# driver (VK_EXT_external_memory_host). When the driver refuses, present by
+# xcb_put_image of the mapped frame instead, as without MIT-SHM, rather than
+# failing the swapchain (and with it Zink on Xwayland). WRAPPER_X11_NO_SHM=1
+# skips the import attempt.
+x = "src/vulkan/wsi/wsi_common_x11.c"
+sub(x, """static VkResult
+x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+                             VkDevice device,
+                             struct wsi_device *wsi_device,
+                             const VkSwapchainCreateInfoKHR *pCreateInfo,
+                             const VkAllocationCallbacks* pAllocator,
+                             struct wsi_swapchain **swapchain_out)
+{
+""", """static VkResult
+x11_surface_create_swapchain_mode(VkIcdSurfaceBase *icd_surface,
+                                  VkDevice device,
+                                  struct wsi_device *wsi_device,
+                                  const VkSwapchainCreateInfoKHR *pCreateInfo,
+                                  const VkAllocationCallbacks* pAllocator,
+                                  struct wsi_swapchain **swapchain_out,
+                                  bool no_shm)
+{
+""")
+sub(x, "         .alloc_shm = wsi_conn->has_mit_shm ? &alloc_shm : NULL,\n",
+    "         .alloc_shm = wsi_conn->has_mit_shm && !no_shm ? &alloc_shm : NULL,\n")
+sub(x, "   chain->has_mit_shm = wsi_conn->has_mit_shm;\n",
+    "   chain->has_mit_shm = wsi_conn->has_mit_shm && !no_shm;\n")
+p2 = root / x
+t = p2.read_text()
+anchor = "\nstatic void\nwsi_x11_finish_wsi("
+if t.count(anchor) != 1:
+    anchor = "\nVkResult\nwsi_x11_init_wsi("
+if t.count(anchor) != 1:
+    sys.exit(f"{x}: no anchor for the X11 swapchain wrapper")
+t = t.replace(anchor, """
+static VkResult
+x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+                             VkDevice device,
+                             struct wsi_device *wsi_device,
+                             const VkSwapchainCreateInfoKHR *pCreateInfo,
+                             const VkAllocationCallbacks* pAllocator,
+                             struct wsi_swapchain **swapchain_out)
+{
+   static bool import_refused;
+   bool shm = wsi_device->sw && wsi_device->has_import_memory_host &&
+              !import_refused && !(WSI_DEBUG & WSI_DEBUG_NOSHM) &&
+              !debug_get_bool_option("WRAPPER_X11_NO_SHM", false);
+   VkResult result =
+      x11_surface_create_swapchain_mode(icd_surface, device, wsi_device,
+                                        pCreateInfo, pAllocator,
+                                        swapchain_out, !shm);
+   if (result == VK_SUCCESS || !shm)
+      return result;
+
+   WRAPPER_LOG(error, "X11 swapchain with imported MIT-SHM segments failed "
+               "(res %d); putting frames through the socket instead", result);
+   result = x11_surface_create_swapchain_mode(icd_surface, device, wsi_device,
+                                              pCreateInfo, pAllocator,
+                                              swapchain_out, true);
+   if (result == VK_SUCCESS)
+      import_refused = true;
+   return result;
+}
+""" + anchor, 1)
+if '#include "../wrapper/wrapper_log.h"' not in t:
+    t = t.replace('#include "util/u_debug.h"\n', '#include "util/u_debug.h"\n#include "../wrapper/wrapper_log.h"\n', 1)
+if '#include "../wrapper/wrapper_log.h"' not in t:
+    sys.exit(f"{x}: no place for the wrapper_log.h include")
+p2.write_text(t)
 print("ported")

@@ -127,6 +127,7 @@ import_fence_fd(VkDevice d, const VkImportFenceFdInfoKHR *info)
 /* Count Mesa-private WSI structures (sTypes 1000001002-1000001006) that reach
  * this stand-in for the Android driver; the real one does not know them. */
 static unsigned mesa_structs_seen;
+static unsigned host_imports_refused;
 static PFN_vkCreateImage real_create_image;
 static PFN_vkAllocateMemory real_alloc_mem;
 static PFN_vkQueueSubmit real_submit_hooked;
@@ -143,6 +144,8 @@ static void
 report(void)
 {
    fprintf(stderr, "fake-android-vulkan: Mesa-private structures received: %u\n", mesa_structs_seen);
+   if (getenv("FAKE_ANDROID_REFUSE_HOST_IMPORT"))
+      fprintf(stderr, "fake-android-vulkan: host pointer imports refused: %u\n", host_imports_refused);
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL
@@ -152,10 +155,23 @@ create_image(VkDevice d, const VkImageCreateInfo *ci, const VkAllocationCallback
    return real_create_image(d, ci, a, out);
 }
 
+/* FAKE_ANDROID_REFUSE_HOST_IMPORT=1: refuse VkImportMemoryHostPointerInfoEXT
+ * (VK_EXT_external_memory_host still offered) with the result GTK 4's Vulkan
+ * renderer reported for its swapchain on the tablet,
+ * VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT, to test the WSI's
+ * fallback to copying frames into wl_shm. */
+
 static VKAPI_ATTR VkResult VKAPI_CALL
 alloc_mem(VkDevice d, const VkMemoryAllocateInfo *ai, const VkAllocationCallbacks *a, VkDeviceMemory *out)
 {
    count_mesa(ai->pNext);
+   if (getenv("FAKE_ANDROID_REFUSE_HOST_IMPORT")) {
+      for (const VkBaseInStructure *b = ai->pNext; b; b = b->pNext)
+         if (b->sType == VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT) {
+            host_imports_refused++;
+            return VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_PLANE_LAYOUT_EXT;
+         }
+   }
    return real_alloc_mem(d, ai, a, out);
 }
 

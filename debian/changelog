@@ -1,3 +1,19 @@
+t70pro-vulkan (1.4.341.0+wrapper0.0.2+t70pro3) unstable; urgency=medium
+
+  * Wayland and X11 swapchains no longer fail when the driver refuses to
+    import the wl_shm or MIT-SHM pages (VK_EXT_external_memory_host): the
+    Wayland side copies each frame into its wl_shm buffer and the X11 side
+    puts it through the socket instead, once per process. Such a refusal
+    failed the whole swapchain with the driver's result, as GTK 4's Vulkan
+    renderer reported on the tablet (VK_ERROR_INVALID_DRM_FORMAT_MODIFIER_
+    PLANE_LAYOUT), and with it Zink on Xwayland. WRAPPER_WL_SHM_COPY=1 and
+    WRAPPER_X11_NO_SHM=1 skip the import attempt.
+  * tests: the fake Android driver can refuse host-memory imports
+    (FAKE_ANDROID_REFUSE_HOST_IMPORT), the harness checks the fallback and
+    runs on a headless Mir (HARNESS_COMPOSITOR=mir) as well as weston.
+
+ -- lexia lim <limlexia@gmail.com>  Mon, 30 Nov 2026 01:16:05 +0900
+
 t70pro-vulkan (1.4.341.0+wrapper0.0.2+t70pro2) unstable; urgency=medium
 
   * Do not pass Mesa's private WSI structures (VkImageCreateInfo,
