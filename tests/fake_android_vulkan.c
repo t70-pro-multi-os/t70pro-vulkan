@@ -1,5 +1,5 @@
 /* Offline harness only: stands in for Android's /system/lib64/libvulkan.so
- * under the T70 wrapper ICD. It forwards to Mesa's lavapipe ICD and reports
+ * under the wrapper ICD. It forwards to Mesa's lavapipe ICD and reports
  * the device as an integrated GPU, as the Mali-G57 driver does, so that Mesa
  * picks Zink on it the way it would on the tablet (Zink never infers itself
  * onto a CPU device).

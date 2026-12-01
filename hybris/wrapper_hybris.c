@@ -1,5 +1,5 @@
 /*
- * Copyright © 2026 t70 port
+ * Copyright © 2026 lexia lim
  * SPDX-License-Identifier: MIT
  *
  * The wrapper runs in a glibc process (Ubuntu Touch on Halium) and loads the
@@ -32,7 +32,7 @@ static pthread_once_t prepare_once = PTHREAD_ONCE_INIT;
  * not libhybris's linker plugins, which libhybris-common dlopen()s from its
  * build-time directory on the first hybris_dlopen(). Point libhybris at the
  * host's copy. The Android trees the plugin then reads (/system, /vendor,
- * /apex, /linkerconfig) are shared into the container by the t70-steam
+ * /apex, /linkerconfig) are shared into the container by the Steam
  * launcher (PRESSURE_VESSEL_FILESYSTEMS_RO).
  */
 static void

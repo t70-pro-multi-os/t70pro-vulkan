@@ -1,9 +1,9 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: t70pro-vulkan
-Source: https://github.com/t70-pro-multi-os/t70pro-vulkan
+Upstream-Name: hybris-vulkan
+Source: https://github.com/t70-pro-multi-os/hybris-vulkan
 
 Files: *
-Copyright: 2026 t70 port
+Copyright: 2026 lexia lim
 License: GPL-3.0-or-later
 
 Files: mesa/*

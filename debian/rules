@@ -2,7 +2,7 @@
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 include /usr/share/dpkg/architecture.mk
 
-PKG := $(CURDIR)/debian/t70pro-vulkan
+PKG := $(CURDIR)/debian/hybris-vulkan
 LIBDIR := usr/lib/$(DEB_HOST_MULTIARCH)
 HEADERS := $(CURDIR)/build-headers/install
 # The Android headers of android-headers-30 (AHardwareBuffer,
@@ -45,7 +45,7 @@ override_dh_auto_install:
 	python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["ICD"]["library_path"]; sys.exit(p != sys.argv[2])' \
 	    build-mesa/src/vulkan/wrapper/wrapper_icd.aarch64.json /$(LIBDIR)/libvulkan_wrapper.so
 	install -D -m 0644 build-mesa/src/vulkan/wrapper/wrapper_icd.aarch64.json \
-	    $(PKG)/usr/share/vulkan/icd.d/t70_mali_wrapper.aarch64.json
+	    $(PKG)/usr/share/vulkan/icd.d/hybris_vulkan_wrapper.aarch64.json
 
 override_dh_clean:
 	dh_clean

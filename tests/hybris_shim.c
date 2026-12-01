@@ -1,5 +1,5 @@
 /* Offline harness only: a stand-in libhybris-common.so.1 whose hybris_dl*()
- * are glibc's dl*(), so the T70 wrapper ICD can load a glibc "Android
+ * are glibc's dl*(), so the wrapper ICD can load a glibc "Android
  * libvulkan" (fake_android_vulkan.c) instead of bionic libraries.
  *
  * SPDX-License-Identifier: MIT

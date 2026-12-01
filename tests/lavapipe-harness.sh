@@ -6,9 +6,9 @@
 # place of libhybris's (hybris_shim.c). Run as root in an Ubuntu 26.04 arm64
 # chroot, not on the tablet:
 #
-#   tests/lavapipe-harness.sh <libvulkan_wrapper.so> [t70-vk-probe]
+#   tests/lavapipe-harness.sh <libvulkan_wrapper.so> [vk-probe]
 #
-# t70-vk-probe is the swapchain probe of the port repository's
+# vk-probe is a swapchain probe, such as the device port repository's
 # tests/gpu-probe. Checks: the device the ICD reports; Mesa's GLX on an X
 # server without DRI3 (like Lomiri's Xwayland -shm) inferring Zink on it with
 # LIBGL_KOPPER_DRI2=1, and presenting; the probe's Wayland and X11
@@ -70,7 +70,7 @@ echo "$out" | grep -E "frames|rror" | head -2
 echo "$out" | grep -q frames || { echo "FAIL: glxgears presented nothing"; fail=1; }
 
 if [ -n "$probe" ]; then
-    echo "== swapchains (t70-vk-probe)"
+    echo "== swapchains (vk-probe)"
     out=$(timeout 60 "$probe" 2>&1 || true)
     echo "$out" | grep -E "^  (OK|FAIL|SKIP)|RESULT|Mesa-private"
     echo "$out" | grep -q "RESULT: ok" || fail=1
